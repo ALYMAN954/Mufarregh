@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>مُفرِّغ — تفريغ صوتي عربي</title>
+<style>
+  :root { --bg:#f6f7f9; --card:#fff; --ink:#1d2433; --muted:#6b7385; --line:#e3e6ec; --acc:#0f7b6c; --acc2:#0b5f53; --err:#b42318; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#12151b; --card:#1b1f27; --ink:#e8ebf1; --muted:#9aa3b5; --line:#2a303b; --acc:#2bb39e; --acc2:#1f8f7e; --err:#f97066; }
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font-family:"Segoe UI",Tahoma,"Noto Naskh Arabic",Arial,sans-serif; line-height:1.7; }
+  main { max-width:760px; margin:0 auto; padding:20px 16px 60px; }
+  h1 { font-size:26px; margin:6px 0 2px; }
+  .sub { color:var(--muted); margin:0 0 18px; font-size:15px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:16px; margin-bottom:14px; }
+  label { display:block; font-weight:600; margin-bottom:6px; font-size:15px; }
+  input[type=password], input[type=text], select, textarea {
+    width:100%; font:inherit; color:inherit; background:transparent; border:1px solid var(--line); border-radius:10px; padding:10px 12px;
+  }
+  textarea { min-height:340px; font-size:17px; line-height:1.95; resize:vertical; }
+  .row { display:flex; gap:10px; flex-wrap:wrap; align-items:center; }
+  .row > * { flex:1 1 200px; }
+  .drop { border:2px dashed var(--line); border-radius:12px; padding:22px 12px; text-align:center; cursor:pointer; color:var(--muted); }
+  .drop.over { border-color:var(--acc); color:var(--acc); }
+  .drop strong { color:var(--ink); display:block; font-size:16px; }
+  button { font:inherit; border:0; border-radius:10px; padding:11px 16px; cursor:pointer; font-weight:600; }
+  .primary { background:var(--acc); color:#fff; width:100%; font-size:17px; padding:13px; }
+  .primary:hover { background:var(--acc2); }
+  .primary:disabled { opacity:.5; cursor:not-allowed; }
+  .ghost { background:transparent; border:1px solid var(--line); color:var(--ink); }
+  .small { font-size:13px; color:var(--muted); margin-top:6px; }
+  .bar { height:8px; background:var(--line); border-radius:99px; overflow:hidden; margin-top:12px; display:none; }
+  .bar > div { height:100%; width:0; background:var(--acc); transition:width .3s; }
+  #status { margin-top:10px; font-size:15px; min-height:1.5em; }
+  #status.err { color:var(--err); }
+  .files { margin-top:10px; font-size:14px; }
+  .files div { padding:4px 0; border-bottom:1px solid var(--line); }
+  .actions { display:flex; gap:8px; flex-wrap:wrap; margin-top:10px; }
+  .actions button { flex:1 1 120px; }
+  details summary { cursor:pointer; font-weight:600; }
+  .chk { display:flex; align-items:center; gap:8px; font-weight:400; margin-top:10px; }
+  .chk input { width:18px; height:18px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>🎙️ مُفرِّغ</h1>
+  <p class="sub">تفريغ الملفات الصوتية العربية — فصحى وعامية — إلى نص.</p>
+
+  <details class="card" id="keyBox">
+    <summary>🔑 مفتاح OpenAI <span id="keyState" class="small"></span></summary>
+    <div style="margin-top:12px">
+      <input type="password" id="apiKey" placeholder="sk-..." autocomplete="off">
+      <div class="row" style="margin-top:8px">
+        <button class="ghost" id="saveKey">حفظ في هذا المتصفح</button>
+        <button class="ghost" id="clearKey">حذف المفتاح</button>
+      </div>
+      <p class="small">يُحفظ المفتاح في متصفحك فقط ويُرسل مباشرة إلى OpenAI. لا تستخدم هذه الصفحة على جهاز مشترك.</p>
+    </div>
+  </details>
+
+  <div class="card">
+    <div class="drop" id="drop">
+      <strong>اضغط لاختيار ملف صوتي أو أكثر</strong>
+      mp3 · m4a · ogg · opus (واتساب) · wav · mp4 · webm
+    </div>
+    <input type="file" id="file" accept="audio/*,video/*,.opus,.ogg,.m4a,.mp3,.wav,.mp4,.webm" multiple hidden>
+    <div class="files" id="fileList"></div>
+
+    <div class="row" style="margin-top:14px">
+      <div>
+        <label for="model">الطريقة</label>
+        <select id="model">
+          <option value="gpt-transcribe">الأدق (gpt-transcribe)</option>
+          <option value="gpt-4o-transcribe">دقيق (gpt-4o-transcribe)</option>
+          <option value="whisper-1">مع التوقيت وملف ترجمة SRT (whisper-1)</option>
+        </select>
+      </div>
+    </div>
+    <label for="context" style="margin-top:12px">سياق اختياري يساعد الدقة</label>
+    <input type="text" id="context" placeholder="مثال: محاضرة عن الفقه، أسماء المتحدثين: أبو محمد، خالد">
+    <label class="chk"><input type="checkbox" id="paras" checked> تقسيم النص إلى فقرات</label>
+
+    <button class="primary" id="go" style="margin-top:14px">ابدأ التفريغ</button>
+    <div class="bar" id="bar"><div></div></div>
+    <div id="status"></div>
+  </div>
+
+  <div class="card" id="outCard" hidden>
+    <label for="out">النص (يمكنك تعديله)</label>
+    <textarea id="out" dir="rtl"></textarea>
+    <div class="actions">
+      <button class="ghost" id="copy">📋 نسخ</button>
+      <button class="ghost" id="dlWord">📄 Word</button>
+      <button class="ghost" id="dlTxt">📝 TXT</button>
+      <button class="ghost" id="dlSrt" hidden>🎬 SRT</button>
+    </div>
+  </div>
+</main>
+
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const MAX_BYTES = 24 * 1024 * 1024;      // حد الخدمة 25MB
+  const CHUNK_SEC = 10 * 60;               // تقسيم الملفات الكبيرة إلى 10 دقائق
+  const BASE_PROMPT = "تسجيل باللغة العربية فيه فصحى وعامية ومداخلات. اكتب الكلام كما نُطق دون تحويل العامية إلى فصحى، مع علامات الترقيم.";
+
+  let files = [], srtText = "", lastName = "تفريغ";
+
+  // ---------- المفتاح ----------
+  const store = {
+    get(k){ try { return localStorage.getItem(k) || ""; } catch(e){ return ""; } },
+    set(k,v){ try { localStorage.setItem(k,v); return true; } catch(e){ return false; } },
+    del(k){ try { localStorage.removeItem(k); } catch(e){} }
+  };
+  let apiKey = store.get("mufarregh_key");
+  const showKeyState = () => {
+    $("keyState").textContent = apiKey ? "— محفوظ ✓" : "— غير مُدخل";
+    if (!apiKey) $("keyBox").open = true;
+  };
+  $("apiKey").value = apiKey;
+  showKeyState();
+  $("saveKey").onclick = () => {
+    apiKey = $("apiKey").value.trim();
+    if (!apiKey) return status("أدخل المفتاح أولاً.", true);
+    store.set("mufarregh_key", apiKey);
+    showKeyState(); $("keyBox").open = false; status("تم حفظ المفتاح.");
+  };
+  $("clearKey").onclick = () => { store.del("mufarregh_key"); apiKey = ""; $("apiKey").value = ""; showKeyState(); status("تم حذف المفتاح."); };
+
+  // ---------- اختيار الملفات ----------
+  const drop = $("drop");
+  drop.onclick = () => $("file").click();
+  drop.ondragover = e => { e.preventDefault(); drop.classList.add("over"); };
+  drop.ondragleave = () => drop.classList.remove("over");
+  drop.ondrop = e => { e.preventDefault(); drop.classList.remove("over"); setFiles(e.dataTransfer.files); };
+  $("file").onchange = e => setFiles(e.target.files);
+  function setFiles(list){
+    files = Array.from(list);
+    $("fileList").innerHTML = files.map(f => `<div>🎧 ${escapeHtml(f.name)} — ${(f.size/1048576).toFixed(1)} MB</div>`).join("");
+  }
+
+  // ---------- أدوات ----------
+  function status(msg, err=false){ const s=$("status"); s.textContent=msg; s.className = err ? "err" : ""; }
+  function progress(p){ const b=$("bar"); b.style.display = p==null ? "none" : "block"; b.firstElementChild.style.width = ((p||0)*100)+"%"; }
+  function escapeHtml(s){ return s.replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])); }
+  function baseName(n){ return n.replace(/\.[^.]+$/, ""); }
+  function ts(sec, srt){
+    const h=Math.floor(sec/3600), m=Math.floor(sec%3600/60), s=Math.floor(sec%60), ms=Math.floor((sec%1)*1000);
+    const p=(n,l=2)=>String(n).padStart(l,"0");
+    return srt ? `${p(h)}:${p(m)}:${p(s)},${p(ms,3)}` : (h ? `${p(h)}:${p(m)}:${p(s)}` : `${p(m)}:${p(s)}`);
+  }
+
+  // واتساب يرسل .opus — الخدمة تقبله باسم .ogg
+  function normalizeFile(f){
+    const ext = (f.name.split(".").pop() || "").toLowerCase();
+    const ok = ["flac","mp3","mp4","mpeg","mpga","m4a","ogg","wav","webm"];
+    if (ok.includes(ext)) return f;
+    const newExt = (ext === "opus" || ext === "oga") ? "ogg" : ext === "aac" ? "m4a" : ext === "3gp" ? "mp4" : ext;
+    return new File([f], baseName(f.name) + "." + newExt, { type: f.type });
+  }
+
+  // تقسيم الملفات الكبيرة: فك الصوت في المتصفح ثم تحويله إلى WAV أحادي 16kHz على مقاطع
+  async function splitAudio(file){
+    const buf = await file.arrayBuffer();
+    const AC = window.AudioContext || window.webkitAudioContext;
+    const ctx = new AC();
+    const decoded = await ctx.decodeAudioData(buf);
+    ctx.close && ctx.close();
+    const rate = 16000;
+    const off = new OfflineAudioContext(1, Math.ceil(decoded.duration * rate), rate);
+    const src = off.createBufferSource(); src.buffer = decoded; src.connect(off.destination); src.start();
+    const mono = (await off.startRendering()).getChannelData(0);
+    const per = CHUNK_SEC * rate, chunks = [];
+    for (let i = 0; i < mono.length; i += per) {
+      chunks.push({ offset: i / rate, file: new File([wav(mono.subarray(i, i + per), rate)], `part${chunks.length+1}.wav`, { type:"audio/wav" }) });
+    }
+    return chunks;
+  }
+  function wav(samples, rate){
+    const b = new ArrayBuffer(44 + samples.length*2), v = new DataView(b);
+    const w = (o,s)=>{ for(let i=0;i<s.length;i++) v.setUint8(o+i, s.charCodeAt(i)); };
+    w(0,"RIFF"); v.setUint32(4,36+samples.length*2,true); w(8,"WAVE"); w(12,"fmt ");
+    v.setUint32(16,16,true); v.setUint16(20,1,true); v.setUint16(22,1,true); v.setUint32(24,rate,true);
+    v.setUint32(28,rate*2,true); v.setUint16(32,2,true); v.setUint16(34,16,true); w(36,"data"); v.setUint32(40,samples.length*2,true);
+    for (let i=0;i<samples.length;i++){ const s=Math.max(-1,Math.min(1,samples[i])); v.setInt16(44+i*2, s<0?s*0x8000:s*0x7fff, true); }
+    return b;
+  }
+
+  // ---------- الطلب ----------
+  async function callApi(file, model){
+    const fd = new FormData();
+    fd.append("file", file);
+    fd.append("model", model);
+    const ctx = $("context").value.trim();
+    const prompt = ctx ? BASE_PROMPT + " السياق: " + ctx : BASE_PROMPT;
+    fd.append("prompt", prompt);
+    if (model === "gpt-transcribe") {
+      fd.append("languages[]", "ar");
+    } else {
+      fd.append("language", "ar");
+    }
+    if (model === "whisper-1") fd.append("response_format", "verbose_json");
+
+    const r = await fetch("https://api.openai.com/v1/audio/transcriptions", {
+      method:"POST", headers:{ Authorization:"Bearer " + apiKey }, body: fd
+    });
+    const raw = await r.text();
+    let data; try { data = JSON.parse(raw); } catch(e) { data = { text: raw }; }
+    if (!r.ok) {
+      const m = (data.error && data.error.message) || raw || r.status;
+      if (r.status === 401) throw new Error("المفتاح غير صحيح أو منتهي. تحقق منه في قسم 🔑.");
+      if (r.status === 429) throw new Error("تجاوزت الحد أو الرصيد غير كافٍ في حساب OpenAI. (" + m + ")");
+      throw new Error("خطأ من الخدمة (" + r.status + "): " + m);
+    }
+    return data;
+  }
+
+  function toParagraphs(text){
+    // فقرة جديدة كل 3 جمل تقريباً لتسهيل القراءة
+    const sents = text.replace(/\s+/g," ").trim().split(/(?<=[.!؟?…])\s+/);
+    const out = []; for (let i=0;i<sents.length;i+=3) out.push(sents.slice(i,i+3).join(" "));
+    return out.join("\n\n");
+  }
+
+  // ---------- التشغيل ----------
+  $("go").onclick = async () => {
+    if (!apiKey) { $("keyBox").open = true; return status("أدخل مفتاح OpenAI أولاً واحفظه.", true); }
+    if (!files.length) return status("اختر ملفاً صوتياً أولاً.", true);
+    const model = $("model").value;
+    $("go").disabled = true; srtText = ""; progress(0);
+    const results = []; let srtIndex = 1; const t0 = Date.now();
+    try {
+      for (let fi = 0; fi < files.length; fi++) {
+        const f = files[fi];
+        const label = files.length > 1 ? `(${fi+1}/${files.length}) ` : "";
+        let parts;
+        if (f.size > MAX_BYTES) {
+          status(label + "الملف كبير، جارٍ تقسيمه…");
+          try { parts = await splitAudio(f); }
+          catch(e){ throw new Error(`لم أستطع تقسيم «${f.name}» في هذا المتصفح. جرّب ملفاً أصغر من 25MB أو متصفح Chrome.`); }
+        } else {
+          parts = [{ offset:0, file: normalizeFile(f) }];
+        }
+        let texts = [];
+        for (let pi = 0; pi < parts.length; pi++) {
+          status(label + `جارٍ تفريغ «${f.name}»` + (parts.length>1 ? ` — جزء ${pi+1} من ${parts.length}` : "") + "…");
+          const data = await callApi(parts[pi].file, model);
+          if (model === "whisper-1" && data.segments) {
+            const segLines = data.segments.map(s => {
+              const st = s.start + parts[pi].offset, en = s.end + parts[pi].offset, tx = s.text.trim();
+              srtText += `${srtIndex++}\n${ts(st,true)} --> ${ts(en,true)}\n${tx}\n\n`;
+              return `[${ts(st)}] ${tx}`;
+            });
+            texts.push(segLines.join("\n"));
+          } else {
+            texts.push((data.text || "").trim());
+          }
+          progress((fi + (pi+1)/parts.length) / files.length);
+        }
+        let body = texts.join(model === "whisper-1" ? "\n" : " ");
+        if ($("paras").checked && model !== "whisper-1") body = toParagraphs(body);
+        results.push(files.length > 1 ? `■ ${f.name}\n\n${body}` : body);
+      }
+      lastName = files.length === 1 ? baseName(files[0].name) : "تفريغ";
+      $("out").value = results.join("\n\n\n");
+      $("outCard").hidden = false;
+      $("dlSrt").hidden = !srtText;
+      status(`✅ تم خلال ${Math.round((Date.now()-t0)/1000)} ثانية.`);
+      $("outCard").scrollIntoView({ behavior:"smooth" });
+    } catch (e) {
+      let msg = e.message || String(e);
+      if (/model/i.test(msg) && model !== "gpt-4o-transcribe") msg += " — جرّب طريقة أخرى من القائمة.";
+      if (e instanceof TypeError) msg = "تعذّر الاتصال بالخدمة. تحقق من الإنترنت ثم أعد المحاولة.";
+      status(msg, true);
+    } finally {
+      $("go").disabled = false; setTimeout(() => progress(null), 800);
+    }
+  };
+
+  // ---------- التصدير ----------
+  function download(name, content, type){
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([content], { type }));
+    a.download = name; document.body.appendChild(a); a.click();
+    setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+  }
+  $("copy").onclick = async () => {
+    try { await navigator.clipboard.writeText($("out").value); status("تم النسخ ✓"); }
+    catch(e){ $("out").select(); document.execCommand("copy"); status("تم النسخ ✓"); }
+  };
+  $("dlTxt").onclick = () => download(lastName + ".txt", "﻿" + $("out").value, "text/plain;charset=utf-8");
+  $("dlSrt").onclick = () => download(lastName + ".srt", "﻿" + srtText, "text/plain;charset=utf-8");
+  $("dlWord").onclick = () => {
+    const paras = $("out").value.split(/\n{2,}|\n/).map(p => p.trim()).filter(Boolean)
+      .map(p => `<p>${escapeHtml(p)}</p>`).join("");
+    const html = `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word"><head><meta charset="utf-8">
+<style>body{direction:rtl;font-family:Arial;font-size:14pt;line-height:1.8} p{text-align:right;margin:0 0 10pt}</style></head>
+<body dir="rtl"><h2>تفريغ: ${escapeHtml(lastName)}</h2>${paras}</body></html>`;
+    download(lastName + ".doc", "﻿" + html, "application/msword");
+  };
+})();
+</script>
+</body>
+</html>
